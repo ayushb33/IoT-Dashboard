@@ -170,6 +170,14 @@ Before you begin, ensure your development environment has:
 
 ---
 
+## 🚀 Quick Start
+
+### Step 1: Clone the Repository
+git clone https://github.com/ayushb33/IoT-Dashboard.git
+cd iot-device-management
+
+
+
 ## 🐳 Docker Commands Reference
 
 ### Essential Container Management
