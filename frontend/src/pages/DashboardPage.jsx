@@ -1,0 +1,178 @@
+import React, { useContext, useEffect, useState, useCallback } from 'react';
+import { SocketContext } from '../context/SocketContext.jsx';
+import { deviceAPI } from '../services/api.js';
+import socketService from '../services/socketService';
+import DeviceCard from '../components/DeviceCard.jsx';
+import RealtimeChart from '../components/RealtimeChart.jsx';
+
+export default function DashboardPage() {
+  const socket = useContext(SocketContext);
+  const [devices, setDevices] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    loadDevices();
+  }, []);
+
+  // ADD THIS MAPPING FUNCTION
+  const mapDeviceData = (device) => {
+    let deviceType = device.type;
+    if (device.device_id?.startsWith('light_')) {
+      deviceType = 'light';
+    } else if (device.device_id?.startsWith('lock_')) {
+      deviceType = 'lock';
+    } else if (device.device_id?.startsWith('temp_')) {
+      deviceType = 'temperature';
+    } else if (device.device_id?.startsWith('humidity_')) {
+      deviceType = 'humidity';
+    } else if (device.device_id?.startsWith('motion_')) {
+      deviceType = 'motion';
+    }
+
+    return {
+      id: device.device_id,
+      device_id: device.device_id, // Keep original for telemetry updates
+      name: device.name,
+      type: deviceType,
+      location: device.location || 'Unknown',
+      status: device.status,
+      battery: device.battery_level,
+      battery_level: device.battery_level, // Keep original for telemetry updates
+      lastUpdate: device.last_seen || device.lastUpdate,
+      telemetry: device.lastTelemetry || device.telemetry || {},
+      state: device.state || {},
+    };
+  };
+
+const handleTelemetry = useCallback((payload) => {
+  setDevices((prev) =>
+    prev.map((d) =>
+      d.device_id === payload.device_id
+        ? { 
+            ...d, 
+            telemetry: payload.metrics || payload.data,
+            lastTelemetry: payload.metrics,
+            lastUpdate: payload.timestamp,
+            battery: payload.battery_level || d.battery,
+            battery_level: payload.battery_level || d.battery_level,
+            state: d.state || {} // PRESERVE EXISTING STATE
+          }
+        : d
+    )
+  );
+}, []);
+
+const handleStatus = useCallback((payload) => {
+  setDevices((prev) =>
+    prev.map((d) =>
+      d.device_id === payload.device_id 
+        ? { 
+            ...d, 
+            status: payload.status,
+            battery: payload.battery_level || d.battery,
+            battery_level: payload.battery_level || d.battery_level,
+            state: d.state || {} // PRESERVE EXISTING STATE
+          } 
+        : d
+    )
+  );
+}, []);
+
+const handleDeviceStateChange = useCallback((deviceId, newState) => {
+  setDevices((prev) =>
+    prev.map((d) =>
+      d.id === deviceId || d.device_id === deviceId
+        ? { ...d, state: newState }
+        : d
+    )
+  );
+}, []);
+
+
+
+  useEffect(() => {
+    if (!socket) {
+      console.log('⚠️ Socket is null, waiting for connection...');
+      return;
+    }
+
+    console.log('✅ Socket connected, setting up listeners');
+    
+    const unsubTelemetry = socketService.on('telemetry', handleTelemetry);
+    const unsubStatus = socketService.on('status', handleStatus);
+    
+    return () => {
+      console.log('🧹 Cleaning up socket listeners');
+      unsubTelemetry();
+      unsubStatus();
+    };
+  }, [socket, handleTelemetry, handleStatus]);
+
+  const loadDevices = async () => {
+    try {
+      console.log('🔄 Fetching devices...');
+      const res = await deviceAPI.getDevices(1, 100);
+      
+      const devicesList = res.data.data.devices;
+      console.log('✅ Devices loaded:', devicesList.length);
+      
+      // MAP THE DEVICES HERE
+      const mappedDevices = devicesList.map(mapDeviceData);
+      setDevices(mappedDevices);
+    } catch (e) {
+      console.error('❌ Error loading devices:', e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const online = devices.filter((d) => d.status === 'online').length;
+  const offline = devices.filter((d) => d.status === 'offline').length;
+  const lowBattery = devices.filter((d) => d.battery < 20).length; // Changed from battery_level
+
+  return (
+    <div className="p-8">
+      <h1 className="mb-6 text-3xl font-bold">Dashboard</h1>
+
+      <div className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-4">
+        <StatCard title="Total Devices" value={devices.length} color="blue" />
+        <StatCard title="Online" value={online} color="green" />
+        <StatCard title="Offline" value={offline} color="red" />
+        <StatCard title="Low Battery" value={lowBattery} color="yellow" />
+      </div>
+
+      {loading ? (
+        <p>Loading devices…</p>
+      ) : (
+        <>
+          <h2 className="mb-3 text-xl font-semibold">Devices</h2>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {devices.map((d) => (
+              <DeviceCard key={d.id} device={d} onStateChange={handleDeviceStateChange}/>
+            ))}
+          </div>
+
+          <h2 className="mt-8 mb-3 text-xl font-semibold">Real‑Time Telemetry</h2>
+          <div className="rounded-lg bg-white p-4 shadow">
+            <RealtimeChart devices={devices} />
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function StatCard({ title, value, color }) {
+  const colorMap = {
+    blue: 'bg-blue-100 text-blue-800',
+    green: 'bg-green-100 text-green-800',
+    red: 'bg-red-100 text-red-800',
+    yellow: 'bg-yellow-100 text-yellow-800'
+  };
+  return (
+    <div className={`rounded-lg p-4 ${colorMap[color]}`}>
+      <p className="text-xs font-medium uppercase tracking-wide">{title}</p>
+      <p className="mt-2 text-2xl font-bold">{value}</p>
+    </div>
+  );
+}

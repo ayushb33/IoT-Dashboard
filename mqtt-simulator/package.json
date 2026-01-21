@@ -1,0 +1,17 @@
+{
+  "name": "iot-mqtt-simulator",
+  "version": "1.0.0",
+  "description": "IoT Device MQTT Simulator",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "nodemon index.js"
+  },
+  "dependencies": {
+    "mqtt": "^5.1.0",
+    "dotenv": "^16.3.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.2"
+  }
+}
