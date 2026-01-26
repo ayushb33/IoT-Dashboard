@@ -6,6 +6,7 @@ const DEVICE_ICONS = {
   motion: '👁️',
   light: '💡',
   lock: '🔒',
+  gps: '📍',
 };
 
 function DeviceCard({ device }) {
@@ -55,15 +56,44 @@ function DeviceCard({ device }) {
 
     if (filteredTelemetry.length === 0) return null;
 
+    // ✅ Helper function to format values (handles objects like GPS coordinates)
+    const formatValue = (key, value) => {
+      // Handle null/undefined
+      if (value === null || value === undefined) return 'N/A';
+      
+      // Handle GPS coordinates object
+      if (typeof value === 'object' && value !== null) {
+        if (value.lat !== undefined && value.lng !== undefined) {
+          return `${value.lat.toFixed(5)}°, ${value.lng.toFixed(5)}°`;
+        }
+        // Other objects - stringify them
+        return JSON.stringify(value);
+      }
+      
+      // Handle numbers
+      if (typeof value === 'number') {
+        return value.toFixed(1);
+      }
+      
+      // Default - convert to string
+      return String(value);
+    };
+
+    // ✅ Helper function to get unit
+    const getUnit = (key) => {
+      if (key === 'temperature') return '°C';
+      if (key === 'humidity') return '%';
+      if (key === 'gps') return '';
+      return '';
+    };
+
     return (
       <div className="space-y-2 mt-3 pt-3 border-t">
         {filteredTelemetry.map(([key, value]) => (
           <div key={key} className="flex justify-between items-center">
             <span className="text-gray-600 capitalize">{key.replace(/_/g, ' ')}</span>
             <span className="font-medium">
-              {typeof value === 'number' ? value.toFixed(1) : value}
-              {key === 'temperature' && '°C'}
-              {key === 'humidity' && '%'}
+              {formatValue(key, value)}{getUnit(key)}
             </span>
           </div>
         ))}
