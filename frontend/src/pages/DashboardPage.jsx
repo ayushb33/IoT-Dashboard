@@ -14,7 +14,6 @@ export default function DashboardPage() {
     loadDevices();
   }, []);
 
-  // ADD THIS MAPPING FUNCTION
   const mapDeviceData = (device) => {
     let deviceType = device.type;
     if (device.device_id?.startsWith('light_')) {
@@ -31,77 +30,82 @@ export default function DashboardPage() {
 
     return {
       id: device.device_id,
-      device_id: device.device_id, // Keep original for telemetry updates
+      device_id: device.device_id,
       name: device.name,
       type: deviceType,
       location: device.location || 'Unknown',
       status: device.status,
-      battery: device.battery_level,
-      battery_level: device.battery_level, // Keep original for telemetry updates
+      battery: device.battery_level || 100,
+      battery_level: device.battery_level || 100,
       lastUpdate: device.last_seen || device.lastUpdate,
       telemetry: device.lastTelemetry || device.telemetry || {},
       state: device.state || {},
     };
   };
 
-const handleTelemetry = useCallback((payload) => {
-  console.log('🔥 Handling telemetry update:', payload);
-  
-  // Handle both array and object formats
-  const data = Array.isArray(payload) ? payload[0] : payload;
-  
-  if (!data || !data.device_id) {
-    console.warn('Invalid telemetry data:', data);
-    return;
-  }
-  
-  setDevices((prev) =>
-    prev.map((d) => {
-      if (d.device_id === data.device_id) {
-        console.log(`✅ Updating device ${data.device_id}:`, data);
-        return { 
-          ...d, 
-          telemetry: data.metrics || data.data || d.telemetry,
-          lastTelemetry: data.metrics || data.data,
-          lastUpdate: data.timestamp || new Date(),
-          battery: data.battery_level !== undefined ? data.battery_level : d.battery,
-          battery_level: data.battery_level !== undefined ? data.battery_level : d.battery_level,
-          status: 'online', // ✅ Mark as online when receiving data
-          last_seen: data.timestamp || new Date()
-        };
-      }
-      return d;
-    })
-  );
-}, []);
-
-const handleStatus = useCallback((payload) => {
-  setDevices((prev) =>
-    prev.map((d) =>
-      d.device_id === payload.device_id 
-        ? { 
+  const handleTelemetry = useCallback((payload) => {
+    console.log('🔥 Handling telemetry update:', payload);
+    
+    // Handle both array and object formats
+    const data = Array.isArray(payload) ? payload[0] : payload;
+    
+    if (!data || !data.device_id) {
+      console.warn('⚠️ Invalid telemetry data:', data);
+      return;
+    }
+    
+    setDevices((prev) =>
+      prev.map((d) => {
+        if (d.device_id === data.device_id) {
+          console.log(`✅ Updating device ${data.device_id}:`, {
+            metrics: data.metrics,
+            battery: data.battery_level
+          });
+          return { 
             ...d, 
-            status: payload.status,
-            battery: payload.battery_level || d.battery,
-            battery_level: payload.battery_level || d.battery_level,
-            state: d.state || {} // PRESERVE EXISTING STATE
-          } 
-        : d
-    )
-  );
-}, []);
+            telemetry: data.metrics || data.data || d.telemetry,
+            lastTelemetry: data.metrics || data.data,
+            lastUpdate: data.timestamp || new Date(),
+            battery: data.battery_level !== undefined ? data.battery_level : d.battery,
+            battery_level: data.battery_level !== undefined ? data.battery_level : d.battery_level,
+            status: 'online',
+            last_seen: data.timestamp || new Date()
+          };
+        }
+        return d;
+      })
+    );
+  }, []);
 
-const handleDeviceStateChange = useCallback((deviceId, newState) => {
-  setDevices((prev) =>
-    prev.map((d) =>
-      d.id === deviceId || d.device_id === deviceId
-        ? { ...d, state: newState }
-        : d
-    )
-  );
-}, []);
+  const handleStatus = useCallback((payload) => {
+    console.log('🔄 Handling status update:', payload);
+    
+    const data = Array.isArray(payload) ? payload[0] : payload;
+    
+    setDevices((prev) =>
+      prev.map((d) =>
+        d.device_id === data.device_id 
+          ? { 
+              ...d, 
+              status: data.status,
+              battery: data.battery_level !== undefined ? data.battery_level : d.battery,
+              battery_level: data.battery_level !== undefined ? data.battery_level : d.battery_level,
+              last_seen: new Date()
+            } 
+          : d
+      )
+    );
+  }, []);
 
-
+  const handleDeviceStateChange = useCallback((deviceId, newState) => {
+    setDevices((prev) =>
+      prev.map((d) =>
+        d.id === deviceId || d.device_id === deviceId
+          ? { ...d, state: newState }
+          : d
+      )
+    );
+  }, []);
 
   useEffect(() => {
     if (!socket) {
@@ -129,7 +133,6 @@ const handleDeviceStateChange = useCallback((deviceId, newState) => {
       const devicesList = res.data.data.devices;
       console.log('✅ Devices loaded:', devicesList.length);
       
-      // MAP THE DEVICES HERE
       const mappedDevices = devicesList.map(mapDeviceData);
       setDevices(mappedDevices);
     } catch (e) {
@@ -141,7 +144,7 @@ const handleDeviceStateChange = useCallback((deviceId, newState) => {
 
   const online = devices.filter((d) => d.status === 'online').length;
   const offline = devices.filter((d) => d.status === 'offline').length;
-  const lowBattery = devices.filter((d) => d.battery < 20).length; // Changed from battery_level
+  const lowBattery = devices.filter((d) => d.battery < 20).length;
 
   return (
     <div className="p-8">
