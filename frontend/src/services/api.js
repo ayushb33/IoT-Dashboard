@@ -28,32 +28,32 @@ api.interceptors.response.use(
   }
 );
 
-// Authentication API
+// Authentication API - ✅ FIXED: Added /api prefix
 export const authAPI = {
-  login: (email, password) => api.post('/auth/login', { email, password }),
-  register: (userData) => api.post('/auth/register', userData),
+  login: (email, password) => api.post('/api/auth/login', { email, password }),
+  register: (userData) => api.post('/api/auth/register', userData),
 };
 
-// Devices API
+// Devices API - ✅ FIXED: Added /api prefix
 export const deviceAPI = {
-  getDevices: (page = 1, limit = 100) => api.get(`/devices?page=${page}&limit=${limit}`),
-  deleteDevice: (id) => api.delete(`/devices/${id}`),
-  updateDevice: (id, data) => api.put(`/devices/${id}`, data),
+  getDevices: (page = 1, limit = 100) => api.get(`/api/devices?page=${page}&limit=${limit}`),
+  deleteDevice: (id) => api.delete(`/api/devices/${id}`),
+  updateDevice: (id, data) => api.put(`/api/devices/${id}`, data),
   sendCommand: (deviceId, command, parameters = {}) => 
-    commandAPI.send(deviceId, command, parameters), // ADD THIS LINE - reuse existing commandAPI
+    commandAPI.send(deviceId, command, parameters),
 };
 
-// Commands API
+// Commands API - ✅ FIXED: Added /api prefix
 export const commandAPI = {
   send: (deviceId, command, parameters = {}) => 
-    api.post('/commands/send', { device_id: deviceId, command, parameters }),
-  getHistory: (deviceId) => api.get(`/commands/history/${deviceId}`),
+    api.post('/api/commands/send', { device_id: deviceId, command, parameters }),
+  getHistory: (deviceId) => api.get(`/api/commands/history/${deviceId}`),
 };
 
-// Reports API
+// Reports API - ✅ FIXED: Added /api prefix
 export const reportAPI = {
-  generate: (params) => api.get('/reports/generate', { params }),
-  exportCSV: (params) => api.get('/reports/export', { 
+  generate: (params) => api.get('/api/reports/generate', { params }),
+  exportCSV: (params) => api.get('/api/reports/export', { 
     params, 
     responseType: 'blob' 
   }),
