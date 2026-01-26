@@ -41,43 +41,71 @@ class MqttService {
   }
 
   async handleTelemetry(data) {
-  const { device_id, device_name, type, location, data: metrics, battery_level, timestamp } = data;
-
-
-  // REGISTER DEVICE IF NEW
-  await Device.findOrCreate({
-    where: { device_id },
-    defaults: {
-      name: device_name || `Device ${device_id}`,
-      type: type || 'sensor',
-      location: location || 'Unknown',
-      status: 'online',
-      battery_level: battery_level || 100
+    // Support both formats: deviceId (from simulator) and device_id (from real devices)
+    const device_id = data.device_id || data.deviceId;
+    const device_name = data.device_name || data.deviceName || `Device ${device_id}`;
+    const type = data.type || data.deviceType || 'sensor';
+    const location = data.location || 'Unknown';
+    const battery_level = data.battery_level || data.batteryLevel || 100;
+    const timestamp = data.timestamp || new Date();
+    
+    // Extract metrics - handle both formats
+    let metrics = {};
+    if (data.data) {
+      // Format 1: { data: { temperature: 25, humidity: 60 } }
+      metrics = data.data;
+    } else if (data.metric && data.value !== undefined) {
+      // Format 2: { metric: "temperature", value: 25 }
+      metrics[data.metric] = data.value;
     }
-  });
 
-  //  UPDATE EXISTING 
-  await Device.update(
-    { status: 'online', battery_level, last_seen: new Date() },
-    { where: { device_id } }
-  );
+    if (!device_id) {
+      console.error('❌ No device_id in telemetry data:', data);
+      return;
+    }
+
+    // REGISTER DEVICE IF NEW
+    await Device.findOrCreate({
+      where: { device_id },
+      defaults: {
+        name: device_name,
+        type: type,
+        location: location,
+        status: 'online',
+        battery_level: battery_level
+      }
+    });
+
+    // UPDATE EXISTING 
+    await Device.update(
+      { status: 'online', battery_level, last_seen: new Date() },
+      { where: { device_id } }
+    );
 
     // Store telemetry
-  for (const [metric_type, value] of Object.entries(metrics)) {
-    if (value !== null) { // Handle the nulls seen in your motion logs
+    for (const [metric_type, value] of Object.entries(metrics)) {
+      if (value !== null && value !== undefined) {
         await Telemetry.create({
           device_id,
           metric_type,
-          value: parseFloat(value) || 0,
-          unit: this.getUnit(metric_type),
+          value: typeof value === 'object' ? JSON.stringify(value) : parseFloat(value) || 0,
+          unit: data.unit || this.getUnit(metric_type),
           timestamp: new Date(timestamp),
           raw_data: data
         });
+      }
     }
-  }
 
-    // Broadcast via WebSocket
-    socketService.broadcast('telemetry_update', { device_id, metrics, battery_level, timestamp: new Date() });
+    // ✅ Broadcast via WebSocket
+    console.log('📡 Broadcasting telemetry update:', { device_id, metrics, battery_level });
+    socketService.broadcast('telemetry_update', { 
+      device_id, 
+      metrics, 
+      battery_level, 
+      timestamp: new Date(),
+      location,
+      type
+    });
   }
 
   async handleCommandResponse(data) {
@@ -119,30 +147,28 @@ class MqttService {
     socketService.broadcast('status_update', { device_id, status, battery_level });
   }
 
-
   async sendCommand(device_id, command, parameters = {}) {
-  const topic = `iot/devices/${device_id}/commands`;
-  const payload = JSON.stringify({
-    command,
-    parameters,
-    timestamp: new Date().toISOString()
-  });
-
-  console.log(`Attempting to publish to: ${topic}`); // Log 1
-
-  return new Promise((resolve, reject) => {
-    // We use the callback (err) => ... to ensure the command actually sent
-    mqtt.publish(topic, payload, { qos: 1 }, (err) => {
-      if (err) {
-        console.error(`MQTT Publish Fail:`, err);
-        reject(err);
-      } else {
-        console.log(`✓ Command Published: ${topic}`);
-        resolve();
-      }
+    const topic = `iot/devices/${device_id}/commands`;
+    const payload = JSON.stringify({
+      command,
+      parameters,
+      timestamp: new Date().toISOString()
     });
-  });
-}
+
+    console.log(`Attempting to publish to: ${topic}`);
+
+    return new Promise((resolve, reject) => {
+      mqtt.publish(topic, payload, { qos: 1 }, (err) => {
+        if (err) {
+          console.error(`MQTT Publish Fail:`, err);
+          reject(err);
+        } else {
+          console.log(`✓ Command Published: ${topic}`);
+          resolve();
+        }
+      });
+    });
+  }
 
   getUnit(metric_type) {
     const units = {
