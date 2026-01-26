@@ -46,13 +46,13 @@ function initializeDevices() {
   // Temperature Sensors
   for (let i = 1; i <= NUM_SENSORS; i++) {
     devices.sensors.push({
-      device_id: `temp_sensor_${i}`,
+      device_id: `temp_${String(i).padStart(2, '0')}`,  // ✅ Changed from temp_sensor_${i}
       device_name: `Temperature Sensor ${i}`,
-      device_type: 'temperature_sensor',  
+      device_type: 'temperature',  // ✅ Simplified type name
       location: `Room ${String.fromCharCode(64 + i)}`,
       status: 'online',
-      battery_level: randomBattery(95, 8),  // 87-100%
-      battery_drain: getBatteryDrain('temperature_sensor') * (0.8 + Math.random() * 0.4), // ±20% variation
+      battery_level: randomBattery(95, 8),
+      battery_drain: getBatteryDrain('temperature_sensor') * (0.8 + Math.random() * 0.4),
       lastValue: 20 + Math.random() * 5,
       trend: Math.random() > 0.5 ? 'up' : 'down'
     });
@@ -61,12 +61,12 @@ function initializeDevices() {
   // Humidity Sensors
   for (let i = 1; i <= NUM_SENSORS; i++) {
     devices.sensors.push({
-      device_id: `humidity_sensor_${i}`,
+      device_id: `humidity_${String(i).padStart(2, '0')}`,  // ✅ Changed from humidity_sensor_${i}
       device_name: `Humidity Sensor ${i}`,
-      device_type: 'humidity_sensor',
+      device_type: 'humidity',  // ✅ Simplified type name
       location: `Room ${String.fromCharCode(64 + i)}`,
       status: 'online',
-      battery_level: randomBattery(93, 10), // 88-98%
+      battery_level: randomBattery(93, 10),
       battery_drain: getBatteryDrain('humidity_sensor') * (0.8 + Math.random() * 0.4),
       lastValue: 40 + Math.random() * 20,
       trend: Math.random() > 0.5 ? 'up' : 'down'
@@ -76,28 +76,28 @@ function initializeDevices() {
   // Motion Detectors
   for (let i = 1; i <= NUM_SENSORS; i++) {
     devices.sensors.push({
-      device_id: `motion_${i}`,
+      device_id: `motion_${String(i).padStart(2, '0')}`,  // ✅ Changed from motion_${i}
       device_name: `Motion Detector ${i}`,
-      device_type: 'motion_detector',
+      device_type: 'motion',  // ✅ Simplified type name
       location: `Corridor ${i}`,
       status: 'online',
-      battery_level: randomBattery(85, 12), // 79-91%
+      battery_level: randomBattery(85, 12),
       battery_drain: getBatteryDrain('motion_detector') * (0.8 + Math.random() * 0.4),
       motion_detected: false,
-      motion_probability: 0.05 + Math.random() * 0.15 // Each sensor has different activity level
+      motion_probability: 0.05 + Math.random() * 0.15
     });
   }
 
   // Smart Lights
   for (let i = 1; i <= NUM_ACTUATORS; i++) {
     devices.actuators.push({
-      device_id: `light_${i}`,
+      device_id: `light_${String(i).padStart(2, '0')}`,  // ✅ Changed from light_${i}
       device_name: `Smart Light ${i}`,
-      device_type: 'light_controller',
+      device_type: 'light',  // ✅ Simplified type name
       location: `Room ${String.fromCharCode(64 + i)}`,
       status: 'online',
-      battery_level: 100, // Lights are usually plugged in
-      battery_drain: 0,    // No drain (AC powered)
+      battery_level: 100,
+      battery_drain: 0,
       brightness: 50 + Math.random() * 50,
       power: i % 2 === 0 ? 'on' : 'off'
     });
@@ -106,17 +106,18 @@ function initializeDevices() {
   // Door Locks
   for (let i = 1; i <= NUM_ACTUATORS; i++) {
     devices.actuators.push({
-      device_id: `lock_${i}`,
+      device_id: `lock_${String(i).padStart(2, '0')}`,  // ✅ Changed from lock_${i}
       device_name: `Door Lock ${i}`,
-      device_type: 'door_lock',
+      device_type: 'lock',  // ✅ Simplified type name
       location: `Door ${i}`,
       status: 'online',
-      battery_level: randomBattery(80, 15), // 72-88%
+      battery_level: randomBattery(80, 15),
       battery_drain: getBatteryDrain('door_lock') * (0.8 + Math.random() * 0.4),
       locked: i % 2 === 0
     });
   }
 }
+
 
 // Generate realistic sensor data
 function generateSensorData(sensor) {
