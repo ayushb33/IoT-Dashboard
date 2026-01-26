@@ -7,10 +7,11 @@ const server = http.createServer(app);
 
 // ✅ CORS Configuration for Production
 const allowedOrigins = [
-  'https://iot-frontend.onrender.com', // Production frontend
+  process.env.FRONTEND_URL,             // From Railway env variable
+  'https://iot-dashboard-six-psi.vercel.app', // Your Vercel frontend
   'http://localhost:3000',              // Local React dev
   'http://localhost:5173'               // Local Vite dev
-];
+].filter(Boolean); // Remove undefined values
 
 app.use(cors({
   origin: function(origin, callback) {
@@ -21,6 +22,7 @@ app.use(cors({
       callback(null, true);
     } else {
       console.log('⚠️ CORS blocked origin:', origin);
+      console.log('Allowed origins:', allowedOrigins);
       callback(new Error('Not allowed by CORS'));
     }
   },
