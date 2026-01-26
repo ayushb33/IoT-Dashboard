@@ -14,15 +14,52 @@ import {
   ResponsiveContainer
 } from 'recharts';
 
-export default function RealtimeChart({ devices }) {
+
+export default function RealtimeChart({ devices = [] }) {
   const socket = useContext(SocketContext);
   const [activeTab, setActiveTab] = useState('temperature');
   const [tempHistory, setTempHistory] = useState([]);
   const [humidityHistory, setHumidityHistory] = useState([]);
   const [motionHistory, setMotionHistory] = useState([]);
-  const [selectedTemp, setSelectedTemp] = useState(['temp_sensor_1', 'temp_sensor_2']);
-  const [selectedHumidity, setSelectedHumidity] = useState(['humidity_sensor_1', 'humidity_sensor_2']);
-  const [selectedMotion, setSelectedMotion] = useState(['motion_1', 'motion_2']);
+  const [selectedTemp, setSelectedTemp] = useState([]);
+  const [selectedHumidity, setSelectedHumidity] = useState([]);
+  const [selectedMotion, setSelectedMotion] = useState([]);
+
+
+  // ✅ FIXED: Handle multiple type variations
+  const tempSensors = devices.filter(d => 
+    d.type === 'temperature' || 
+    d.type === 'temperature_sensor'
+  );
+  
+  const humiditySensors = devices.filter(d => 
+    d.type === 'humidity' || 
+    d.type === 'humidity_sensor'
+  );
+  
+  const motionSensors = devices.filter(d => 
+    d.type === 'motion_detector' || 
+    d.type === 'motion' || 
+    d.type === 'motion_sensor'
+  );
+
+
+  // Auto-select first 2 sensors of each type when devices load
+  useEffect(() => {
+    if (tempSensors.length > 0 && selectedTemp.length === 0) {
+      const defaultTemp = tempSensors.slice(0, 2).map(d => d.device_id);
+      setSelectedTemp(defaultTemp);
+    }
+    if (humiditySensors.length > 0 && selectedHumidity.length === 0) {
+      const defaultHumidity = humiditySensors.slice(0, 2).map(d => d.device_id);
+      setSelectedHumidity(defaultHumidity);
+    }
+    if (motionSensors.length > 0 && selectedMotion.length === 0) {
+      const defaultMotion = motionSensors.slice(0, 2).map(d => d.device_id);
+      setSelectedMotion(defaultMotion);
+    }
+  }, [devices]);
+
 
   // Handle telemetry updates
   const handleTelemetry = useCallback((payload) => {
@@ -31,6 +68,7 @@ export default function RealtimeChart({ devices }) {
       minute: '2-digit', 
       second: '2-digit' 
     });
+
 
     // Temperature sensors
     if (payload.metrics?.temperature !== undefined && selectedTemp.includes(payload.device_id)) {
@@ -48,6 +86,7 @@ export default function RealtimeChart({ devices }) {
       });
     }
 
+
     // Humidity sensors
     if (payload.metrics?.humidity !== undefined && selectedHumidity.includes(payload.device_id)) {
       setHumidityHistory((prev) => {
@@ -63,6 +102,7 @@ export default function RealtimeChart({ devices }) {
         return [...prev, newEntry].slice(-20);
       });
     }
+
 
     // Motion sensors
     if (payload.metrics?.motion_detected !== undefined && selectedMotion.includes(payload.device_id)) {
@@ -82,18 +122,16 @@ export default function RealtimeChart({ devices }) {
     }
   }, [selectedTemp, selectedHumidity, selectedMotion]);
 
+
   useEffect(() => {
     if (!socket) return;
     const unsubscribe = socketService.on('telemetry', handleTelemetry);
     return () => unsubscribe();
   }, [socket, handleTelemetry]);
 
-  // Get sensors by type
-  const tempSensors = devices.filter(d => d.type === 'temperature_sensor');
-  const humiditySensors = devices.filter(d => d.type === 'humidity_sensor');
-  const motionSensors = devices.filter(d => d.type === 'motion_detector');
 
   const colors = ['#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#8b5cf6'];
+
 
   // Tab configuration
   const tabs = [
@@ -101,6 +139,7 @@ export default function RealtimeChart({ devices }) {
     { id: 'humidity', label: '💧 Humidity', count: humiditySensors.length },
     { id: 'motion', label: '👁️ Motion', count: motionSensors.length }
   ];
+
 
   return (
     <div>
@@ -121,6 +160,7 @@ export default function RealtimeChart({ devices }) {
         ))}
       </div>
 
+
       {/* Temperature Tab */}
       {activeTab === 'temperature' && (
         <TabContent
@@ -135,6 +175,7 @@ export default function RealtimeChart({ devices }) {
           metricKey="temperature"
         />
       )}
+
 
       {/* Humidity Tab */}
       {activeTab === 'humidity' && (
@@ -151,6 +192,7 @@ export default function RealtimeChart({ devices }) {
         />
       )}
 
+
       {/* Motion Tab */}
       {activeTab === 'motion' && (
         <MotionTabContent
@@ -166,48 +208,70 @@ export default function RealtimeChart({ devices }) {
   );
 }
 
+
+// ✅ Helper function to get consistent color for a sensor
+function getSensorColor(sensorId, allSensors, colors) {
+  const index = allSensors.findIndex(s => s.device_id === sensorId);
+  return colors[index % colors.length];
+}
+
+
 // Reusable Tab Content (Temperature & Humidity)
 function TabContent({ sensors, selected, setSelected, history, colors, devices, unit, label, metricKey }) {
+  
+  const selectedSensors = sensors.filter(s => selected.includes(s.device_id));
+  
   return (
     <div>
-      {/* Sensor Selection - Fixed Layout */}
+      {/* Sensor Selection */}
       <div className="mb-6 p-4 bg-gray-50 rounded-lg">
         <span className="block text-sm font-semibold text-gray-700 mb-3">Select Sensors:</span>
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-          {sensors.map((sensor, idx) => (
-            <label 
-              key={sensor.device_id} 
-              className="flex items-center gap-2 text-sm cursor-pointer hover:bg-white p-2 rounded transition-colors"
-            >
-              <input
-                type="checkbox"
-                checked={selected.includes(sensor.device_id)}
-                onChange={(e) => {
-                  if (e.target.checked) {
-                    setSelected([...selected, sensor.device_id]);
-                  } else {
-                    setSelected(selected.filter(id => id !== sensor.device_id));
-                  }
-                }}
-                className="rounded w-4 h-4 flex-shrink-0"
-              />
-              <span 
-                style={{ color: colors[idx % colors.length] }} 
-                className="font-medium truncate"
-                title={sensor.name}
+        
+        {sensors.length === 0 ? (
+          <p className="text-sm text-gray-500">No {label.toLowerCase()} sensors available</p>
+        ) : (
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+            {sensors.map((sensor, idx) => (
+              <label 
+                key={sensor.device_id} 
+                className="flex items-center gap-2 text-sm cursor-pointer hover:bg-white p-2 rounded transition-colors"
               >
-                {sensor.name}
-              </span>
-            </label>
-          ))}
-        </div>
+                <input
+                  type="checkbox"
+                  checked={selected.includes(sensor.device_id)}
+                  onChange={(e) => {
+                    if (e.target.checked) {
+                      setSelected([...selected, sensor.device_id]);
+                    } else {
+                      setSelected(selected.filter(id => id !== sensor.device_id));
+                    }
+                  }}
+                  className="rounded w-4 h-4 flex-shrink-0"
+                />
+                <span 
+                  style={{ color: colors[idx % colors.length] }} 
+                  className="font-medium truncate"
+                  title={sensor.name}
+                >
+                  {sensor.name}
+                </span>
+              </label>
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* Chart - Fixed Height */}
-      {history.length === 0 ? (
+
+      {/* Chart */}
+      {selected.length === 0 ? (
         <div className="text-sm text-gray-500 py-12 text-center bg-gray-50 rounded-lg">
-          <p className="text-lg mb-2">📊 No data yet</p>
-          <p>Waiting for {label.toLowerCase()} data... (Select sensors above)</p>
+          <p className="text-lg mb-2">📊 Select sensors above</p>
+          <p>Choose at least one {label.toLowerCase()} sensor to view data</p>
+        </div>
+      ) : history.length === 0 ? (
+        <div className="text-sm text-gray-500 py-12 text-center bg-gray-50 rounded-lg">
+          <p className="text-lg mb-2">⏳ Waiting for data...</p>
+          <p>Telemetry will appear here once sensors send data</p>
         </div>
       ) : (
         <div className="bg-white p-4 rounded-lg shadow-sm">
@@ -239,98 +303,120 @@ function TabContent({ sensors, selected, setSelected, history, colors, devices, 
                   borderRadius: '8px',
                   boxShadow: '0 4px 6px rgba(0,0,0,0.1)'
                 }}
-                formatter={(value) => value !== null ? [`${value?.toFixed(2)}${unit}`, ''] : ['N/A', '']}
+                formatter={(value) => value !== null && value !== undefined ? [`${value.toFixed(2)}${unit}`, ''] : ['N/A', '']}
                 labelStyle={{ fontWeight: 'bold', marginBottom: '4px' }}
               />
               <Legend 
                 wrapperStyle={{ paddingTop: '10px' }}
                 iconType="line"
               />
-              {selected.map((sensorId, idx) => (
-                <Line
-                  key={sensorId}
-                  type="monotone"
-                  dataKey={sensorId}
-                  stroke={colors[idx % colors.length]}
-                  strokeWidth={2.5}
-                  dot={{ r: 4, strokeWidth: 2 }}
-                  activeDot={{ r: 6 }}
-                  name={devices.find(d => d.device_id === sensorId)?.name || sensorId}
-                  connectNulls
-                />
-              ))}
+              {selected.map((sensorId) => {
+                const sensor = devices.find(d => d.device_id === sensorId);
+                const sensorColor = getSensorColor(sensorId, sensors, colors);
+                return (
+                  <Line
+                    key={sensorId}
+                    type="monotone"
+                    dataKey={sensorId}
+                    stroke={sensorColor}
+                    strokeWidth={2.5}
+                    dot={{ r: 4, strokeWidth: 2 }}
+                    activeDot={{ r: 6 }}
+                    name={sensor?.name || sensorId}
+                    connectNulls
+                  />
+                );
+              })}
             </LineChart>
           </ResponsiveContainer>
         </div>
       )}
 
+
       {/* Summary Cards */}
-      <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-        {selected.map((sensorId, idx) => {
-          const device = devices.find(d => d.device_id === sensorId);
-          const currentValue = device?.lastTelemetry?.[metricKey];
-          
-          return (
-            <div key={sensorId} className="bg-gradient-to-br from-gray-50 to-gray-100 rounded-lg p-4 shadow-sm border border-gray-200">
-              <div className="text-xs text-gray-600 truncate mb-2" title={device?.name}>
-                {device?.name}
+      {selectedSensors.length > 0 && (
+        <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+          {selectedSensors.map((sensor) => {
+            const sensorColor = getSensorColor(sensor.device_id, sensors, colors);
+            const currentValue = sensor.lastTelemetry?.[metricKey];
+            
+            return (
+              <div key={sensor.device_id} className="bg-gradient-to-br from-gray-50 to-gray-100 rounded-lg p-4 shadow-sm border border-gray-200">
+                <div className="text-xs text-gray-600 truncate mb-2" title={sensor.name}>
+                  {sensor.name}
+                </div>
+                <div 
+                  className="text-2xl font-bold"
+                  style={{ color: sensorColor }}
+                >
+                  {currentValue !== undefined && currentValue !== null ? `${currentValue.toFixed(1)}${unit}` : 'N/A'}
+                </div>
               </div>
-              <div 
-                className="text-2xl font-bold"
-                style={{ color: colors[idx % colors.length] }}
-              >
-                {currentValue !== undefined ? `${currentValue.toFixed(1)}${unit}` : 'N/A'}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
 
+
 // Motion Tab Content (Bar Chart)
 function MotionTabContent({ sensors, selected, setSelected, history, colors, devices }) {
+  
+  const selectedSensors = sensors.filter(s => selected.includes(s.device_id));
+  
   return (
     <div>
-      {/* Sensor Selection - Fixed Layout */}
+      {/* Sensor Selection */}
       <div className="mb-6 p-4 bg-gray-50 rounded-lg">
         <span className="block text-sm font-semibold text-gray-700 mb-3">Select Sensors:</span>
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-          {sensors.map((sensor, idx) => (
-            <label 
-              key={sensor.device_id} 
-              className="flex items-center gap-2 text-sm cursor-pointer hover:bg-white p-2 rounded transition-colors"
-            >
-              <input
-                type="checkbox"
-                checked={selected.includes(sensor.device_id)}
-                onChange={(e) => {
-                  if (e.target.checked) {
-                    setSelected([...selected, sensor.device_id]);
-                  } else {
-                    setSelected(selected.filter(id => id !== sensor.device_id));
-                  }
-                }}
-                className="rounded w-4 h-4 flex-shrink-0"
-              />
-              <span 
-                style={{ color: colors[idx % colors.length] }} 
-                className="font-medium truncate"
-                title={sensor.name}
+        
+        {sensors.length === 0 ? (
+          <p className="text-sm text-gray-500">No motion sensors available</p>
+        ) : (
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+            {sensors.map((sensor, idx) => (
+              <label 
+                key={sensor.device_id} 
+                className="flex items-center gap-2 text-sm cursor-pointer hover:bg-white p-2 rounded transition-colors"
               >
-                {sensor.name}
-              </span>
-            </label>
-          ))}
-        </div>
+                <input
+                  type="checkbox"
+                  checked={selected.includes(sensor.device_id)}
+                  onChange={(e) => {
+                    if (e.target.checked) {
+                      setSelected([...selected, sensor.device_id]);
+                    } else {
+                      setSelected(selected.filter(id => id !== sensor.device_id));
+                    }
+                  }}
+                  className="rounded w-4 h-4 flex-shrink-0"
+                />
+                <span 
+                  style={{ color: colors[idx % colors.length] }} 
+                  className="font-medium truncate"
+                  title={sensor.name}
+                >
+                  {sensor.name}
+                </span>
+              </label>
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* Chart - Fixed Height */}
-      {history.length === 0 ? (
+
+      {/* Chart */}
+      {selected.length === 0 ? (
         <div className="text-sm text-gray-500 py-12 text-center bg-gray-50 rounded-lg">
-          <p className="text-lg mb-2">📊 No data yet</p>
-          <p>Waiting for motion data... (Select sensors above)</p>
+          <p className="text-lg mb-2">📊 Select sensors above</p>
+          <p>Choose at least one motion sensor to view data</p>
+        </div>
+      ) : history.length === 0 ? (
+        <div className="text-sm text-gray-500 py-12 text-center bg-gray-50 rounded-lg">
+          <p className="text-lg mb-2">⏳ Waiting for data...</p>
+          <p>Motion events will appear here once sensors send data</p>
         </div>
       ) : (
         <div className="bg-white p-4 rounded-lg shadow-sm">
@@ -371,43 +457,50 @@ function MotionTabContent({ sensors, selected, setSelected, history, colors, dev
                 wrapperStyle={{ paddingTop: '10px' }}
                 iconType="square"
               />
-              {selected.map((sensorId, idx) => (
-                <Bar
-                  key={sensorId}
-                  dataKey={sensorId}
-                  fill={colors[idx % colors.length]}
-                  name={devices.find(d => d.device_id === sensorId)?.name || sensorId}
-                  radius={[4, 4, 0, 0]}
-                />
-              ))}
+              {selected.map((sensorId) => {
+                const sensor = devices.find(d => d.device_id === sensorId);
+                const sensorColor = getSensorColor(sensorId, sensors, colors);
+                return (
+                  <Bar
+                    key={sensorId}
+                    dataKey={sensorId}
+                    fill={sensorColor}
+                    name={sensor?.name || sensorId}
+                    radius={[4, 4, 0, 0]}
+                  />
+                );
+              })}
             </BarChart>
           </ResponsiveContainer>
         </div>
       )}
 
+
       {/* Summary Cards */}
-      <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-        {selected.map((sensorId, idx) => {
-          const device = devices.find(d => d.device_id === sensorId);
-          const motionDetected = device?.lastTelemetry?.motion_detected;
-          
-          return (
-            <div key={sensorId} className="bg-gradient-to-br from-gray-50 to-gray-100 rounded-lg p-4 shadow-sm border border-gray-200">
-              <div className="text-xs text-gray-600 truncate mb-2" title={device?.name}>
-                {device?.name}
+      {selectedSensors.length > 0 && (
+        <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+          {selectedSensors.map((sensor) => {
+            const sensorColor = getSensorColor(sensor.device_id, sensors, colors);
+            const motionDetected = sensor.lastTelemetry?.motion_detected;
+            
+            return (
+              <div key={sensor.device_id} className="bg-gradient-to-br from-gray-50 to-gray-100 rounded-lg p-4 shadow-sm border border-gray-200">
+                <div className="text-xs text-gray-600 truncate mb-2" title={sensor.name}>
+                  {sensor.name}
+                </div>
+                <div 
+                  className="text-lg font-bold flex items-center gap-2"
+                  style={{ color: sensorColor }}
+                >
+                  {motionDetected !== undefined && motionDetected !== null
+                    ? (motionDetected ? '✅ Detected' : '⭕ None')
+                    : 'N/A'}
+                </div>
               </div>
-              <div 
-                className="text-lg font-bold flex items-center gap-2"
-                style={{ color: colors[idx % colors.length] }}
-              >
-                {motionDetected !== undefined 
-                  ? (motionDetected ? '✅ Detected' : '⭕ None')
-                  : 'N/A'}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

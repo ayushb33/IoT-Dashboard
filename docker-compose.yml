@@ -13,6 +13,14 @@ services:
       - postgres_data:/var/lib/postgresql/data
     networks:
       - iot-network
+    # ✅ ADD THIS - Health check for postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U iot_user -d iot_dashboard_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
 
 
   # 2. MQTT Broker - Mosquitto
@@ -25,6 +33,14 @@ services:
     command: mosquitto -c /mosquitto-no-auth.conf
     networks:
       - iot-network
+    # ✅ ADD THIS - Health check for mosquitto
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_sub -t '$$SYS/#' -C 1 -i healthcheck -W 3"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
 
 
   # 3. Backend API
@@ -35,16 +51,26 @@ services:
       - "5000:5000"
     volumes:
       - ./backend:/app
-      - /app/node_modules  # ← ADD THIS LINE! Prevents overwriting node_modules
+      - /app/node_modules
     environment:
       DATABASE_URL: postgresql://iot_user:iot_pass@postgres:5432/iot_dashboard_db
       MQTT_BROKER_URL: mqtt://mosquitto:1883
       JWT_SECRET: your_super_secret_key
+      # ✅ ADD THESE - Database connection details
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: iot_user
+      DB_PASSWORD: iot_pass
+      DB_NAME: iot_dashboard_db
     depends_on:
-      - postgres
-      - mosquitto
+      postgres:
+        condition: service_healthy  # ✅ CHANGED - Wait for postgres health
+      mosquitto:
+        condition: service_healthy  # ✅ CHANGED - Wait for mosquitto health
     networks:
       - iot-network
+    # ✅ ADD THIS - Restart on failure
+    restart: on-failure
     develop:
       watch:
         - action: sync
@@ -52,6 +78,7 @@ services:
           target: /app/src     
         - action: rebuild
           path: ./backend/package.json 
+
 
 
   # 4. Frontend Dashboard
@@ -82,6 +109,7 @@ services:
           path: ./frontend/package.json
 
 
+
   # 5. MQTT Simulator (Virtual Devices)
   simulator:
     build: ./mqtt-simulator
@@ -89,14 +117,19 @@ services:
     environment:
       MQTT_BROKER_URL: mqtt://mosquitto:1883
     depends_on:
-      - mosquitto
+      mosquitto:
+        condition: service_healthy  # ✅ CHANGED - Wait for mosquitto health
     networks:
       - iot-network
+    # ✅ ADD THIS - Restart on failure
+    restart: on-failure
+
 
 
 networks:
   iot-network:
     driver: bridge
+
 
 
 volumes:
