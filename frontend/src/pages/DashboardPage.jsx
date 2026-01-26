@@ -43,87 +43,97 @@ export default function DashboardPage() {
     };
   };
 
-  const handleTelemetry = useCallback((payload) => {
-    console.log('🔥 Handling telemetry update:', payload);
+const handleTelemetry = (payload) => {
+  console.log('🔥 Handling telemetry update:', payload);
+  
+  // Handle both array and object formats
+  const data = Array.isArray(payload) ? payload[0] : payload;
+  
+  if (!data || !data.device_id) {
+    console.warn('⚠️ Invalid telemetry data:', data);
+    return;
+  }
+  
+  setDevices((prev) => {
+    console.log('🔍 Searching for device:', data.device_id);
+    console.log('📋 Available devices:', prev.map(d => d.device_id));
     
-    // Handle both array and object formats
-    const data = Array.isArray(payload) ? payload[0] : payload;
+    const updated = prev.map((d) => {
+      if (d.device_id === data.device_id) {
+        console.log(`✅ UPDATING device ${data.device_id}:`, {
+          oldTelemetry: d.telemetry,
+          newTelemetry: data.metrics,
+          oldBattery: d.battery,
+          newBattery: data.battery_level
+        });
+        
+        return { 
+          ...d, 
+          telemetry: data.metrics || data.data || d.telemetry,
+          lastTelemetry: data.metrics || data.data,
+          lastUpdate: new Date().toISOString(), // ✅ Force new timestamp
+          battery: data.battery_level !== undefined ? data.battery_level : d.battery,
+          battery_level: data.battery_level !== undefined ? data.battery_level : d.battery_level,
+          status: 'online',
+          last_seen: new Date().toISOString()
+        };
+      }
+      return d;
+    });
     
-    if (!data || !data.device_id) {
-      console.warn('⚠️ Invalid telemetry data:', data);
-      return;
-    }
-    
-    setDevices((prev) =>
-      prev.map((d) => {
-        if (d.device_id === data.device_id) {
-          console.log(`✅ Updating device ${data.device_id}:`, {
-            metrics: data.metrics,
-            battery: data.battery_level
-          });
-          return { 
+    console.log('🎯 Updated devices count:', updated.filter(d => d.lastUpdate).length);
+    return updated;
+  });
+};
+
+const handleStatus = (payload) => {
+  console.log('🔄 Handling status update:', payload);
+  
+  const data = Array.isArray(payload) ? payload[0] : payload;
+  
+  setDevices((prev) =>
+    prev.map((d) =>
+      d.device_id === data.device_id 
+        ? { 
             ...d, 
-            telemetry: data.metrics || data.data || d.telemetry,
-            lastTelemetry: data.metrics || data.data,
-            lastUpdate: data.timestamp || new Date(),
+            status: data.status,
             battery: data.battery_level !== undefined ? data.battery_level : d.battery,
             battery_level: data.battery_level !== undefined ? data.battery_level : d.battery_level,
-            status: 'online',
-            last_seen: data.timestamp || new Date()
-          };
-        }
-        return d;
-      })
-    );
-  }, []);
+            last_seen: new Date().toISOString(),
+            lastUpdate: new Date().toISOString() // ✅ Force update
+          } 
+        : d
+    )
+  );
+};
 
-  const handleStatus = useCallback((payload) => {
-    console.log('🔄 Handling status update:', payload);
-    
-    const data = Array.isArray(payload) ? payload[0] : payload;
-    
-    setDevices((prev) =>
-      prev.map((d) =>
-        d.device_id === data.device_id 
-          ? { 
-              ...d, 
-              status: data.status,
-              battery: data.battery_level !== undefined ? data.battery_level : d.battery,
-              battery_level: data.battery_level !== undefined ? data.battery_level : d.battery_level,
-              last_seen: new Date()
-            } 
-          : d
-      )
-    );
-  }, []);
+const handleDeviceStateChange = (deviceId, newState) => {
+  setDevices((prev) =>
+    prev.map((d) =>
+      d.id === deviceId || d.device_id === deviceId
+        ? { ...d, state: newState, lastUpdate: new Date().toISOString() }
+        : d
+    )
+  );
+};
 
-  const handleDeviceStateChange = useCallback((deviceId, newState) => {
-    setDevices((prev) =>
-      prev.map((d) =>
-        d.id === deviceId || d.device_id === deviceId
-          ? { ...d, state: newState }
-          : d
-      )
-    );
-  }, []);
+useEffect(() => {
+  if (!socket) {
+    console.log('⚠️ Socket is null, waiting for connection...');
+    return;
+  }
 
-  useEffect(() => {
-    if (!socket) {
-      console.log('⚠️ Socket is null, waiting for connection...');
-      return;
-    }
-
-    console.log('✅ Socket connected, setting up listeners');
-    
-    const unsubTelemetry = socketService.on('telemetry', handleTelemetry);
-    const unsubStatus = socketService.on('status', handleStatus);
-    
-    return () => {
-      console.log('🧹 Cleaning up socket listeners');
-      unsubTelemetry();
-      unsubStatus();
-    };
-  }, [socket, handleTelemetry, handleStatus]);
+  console.log('✅ Socket connected, setting up listeners');
+  
+  const unsubTelemetry = socketService.on('telemetry', handleTelemetry);
+  const unsubStatus = socketService.on('status', handleStatus);
+  
+  return () => {
+    console.log('🧹 Cleaning up socket listeners');
+    unsubTelemetry();
+    unsubStatus();
+  };
+}, [socket]); // ✅ Only depend on socket, not the handlers
 
   const loadDevices = async () => {
     try {
@@ -164,7 +174,7 @@ export default function DashboardPage() {
           <h2 className="mb-3 text-xl font-semibold">Devices</h2>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {devices.map((d) => (
-              <DeviceCard key={d.id} device={d} onStateChange={handleDeviceStateChange}/>
+              <DeviceCard key={`${d.device_id}-${d.lastUpdate || Date.now()}`} device={d} onStateChange={handleDeviceStateChange}/>
             ))}
           </div>
 
