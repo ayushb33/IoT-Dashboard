@@ -31,24 +31,23 @@ function randomBattery(base, variation = 10) {
 // Helper: Calculate battery drain based on device type
 function getBatteryDrain(deviceType) {
   const drainRates = {
-    'temperature_sensor': 0.05,     // 10x faster for demo
-    'humidity_sensor': 0.06,        // 10x faster
-    'motion_detector': 0.15,        // 10x faster
-    'light_controller': 0.001,      // Keep minimal (AC powered)
-    'door_lock': 0.1                // 10x faster
+    'temperature_sensor': 0.05,
+    'humidity_sensor': 0.06,
+    'motion_detector': 0.15,
+    'light_controller': 0.001,
+    'door_lock': 0.1
   };
   return drainRates[deviceType] || 0.01;
 }
-
 
 // Initialize devices
 function initializeDevices() {
   // Temperature Sensors
   for (let i = 1; i <= NUM_SENSORS; i++) {
     devices.sensors.push({
-      device_id: `temp_${String(i).padStart(2, '0')}`,  // ✅ Changed from temp_sensor_${i}
+      device_id: `temp_${String(i).padStart(2, '0')}`,
       device_name: `Temperature Sensor ${i}`,
-      device_type: 'temperature',  // ✅ Simplified type name
+      device_type: 'temperature',
       location: `Room ${String.fromCharCode(64 + i)}`,
       status: 'online',
       battery_level: randomBattery(95, 8),
@@ -61,9 +60,9 @@ function initializeDevices() {
   // Humidity Sensors
   for (let i = 1; i <= NUM_SENSORS; i++) {
     devices.sensors.push({
-      device_id: `humidity_${String(i).padStart(2, '0')}`,  // ✅ Changed from humidity_sensor_${i}
+      device_id: `humidity_${String(i).padStart(2, '0')}`,
       device_name: `Humidity Sensor ${i}`,
-      device_type: 'humidity',  // ✅ Simplified type name
+      device_type: 'humidity',
       location: `Room ${String.fromCharCode(64 + i)}`,
       status: 'online',
       battery_level: randomBattery(93, 10),
@@ -76,9 +75,9 @@ function initializeDevices() {
   // Motion Detectors
   for (let i = 1; i <= NUM_SENSORS; i++) {
     devices.sensors.push({
-      device_id: `motion_${String(i).padStart(2, '0')}`,  // ✅ Changed from motion_${i}
+      device_id: `motion_${String(i).padStart(2, '0')}`,
       device_name: `Motion Detector ${i}`,
-      device_type: 'motion',  // ✅ Simplified type name
+      device_type: 'motion',
       location: `Corridor ${i}`,
       status: 'online',
       battery_level: randomBattery(85, 12),
@@ -91,9 +90,9 @@ function initializeDevices() {
   // Smart Lights
   for (let i = 1; i <= NUM_ACTUATORS; i++) {
     devices.actuators.push({
-      device_id: `light_${String(i).padStart(2, '0')}`,  // ✅ Changed from light_${i}
+      device_id: `light_${String(i).padStart(2, '0')}`,
       device_name: `Smart Light ${i}`,
-      device_type: 'light',  // ✅ Simplified type name
+      device_type: 'light',
       location: `Room ${String.fromCharCode(64 + i)}`,
       status: 'online',
       battery_level: 100,
@@ -106,9 +105,9 @@ function initializeDevices() {
   // Door Locks
   for (let i = 1; i <= NUM_ACTUATORS; i++) {
     devices.actuators.push({
-      device_id: `lock_${String(i).padStart(2, '0')}`,  // ✅ Changed from lock_${i}
+      device_id: `lock_${String(i).padStart(2, '0')}`,
       device_name: `Door Lock ${i}`,
-      device_type: 'lock',  // ✅ Simplified type name
+      device_type: 'lock',
       location: `Door ${i}`,
       status: 'online',
       battery_level: randomBattery(80, 15),
@@ -118,52 +117,42 @@ function initializeDevices() {
   }
 }
 
-
 // Generate realistic sensor data
 function generateSensorData(sensor) {
   let value = sensor.lastValue;
   
-  // Add realistic drift with trend
   const delta = (Math.random() - 0.5) * 2;
   const trendInfluence = sensor.trend === 'up' ? 0.1 : -0.1;
   value += delta + trendInfluence;
   
-  // Occasionally change trend
   if (Math.random() < 0.05) {
     sensor.trend = sensor.trend === 'up' ? 'down' : 'up';
   }
   
-  // Add occasional anomalies
   if (SIMULATE_ANOMALIES && Math.random() < ANOMALY_FREQUENCY) {
-    value += (Math.random() - 0.5) * 20; // Large spike
+    value += (Math.random() - 0.5) * 20;
   }
   
-  // Constrain values
-  if (sensor.device_type === 'temperature_sensor') {
+  if (sensor.device_type === 'temperature') {
     value = Math.max(15, Math.min(35, value));
-  } else if (sensor.device_type === 'humidity_sensor') {
+  } else if (sensor.device_type === 'humidity') {
     value = Math.max(20, Math.min(80, value));
   }
   
   sensor.lastValue = value;
-  
-  // Drain battery with device-specific rate
   sensor.battery_level = parseFloat(
     Math.max(10, sensor.battery_level - sensor.battery_drain).toFixed(1)
   );
   
-  return parseFloat(value.toFixed(2)); // Round to 2 decimals
+  return parseFloat(value.toFixed(2));
 }
 
 // Generate motion detection
 function generateMotionData(sensor) {
-  // Motion is detected based on probability
   const wasDetected = sensor.motion_detected;
   const isDetected = Math.random() < sensor.motion_probability;
   
   sensor.motion_detected = isDetected;
-  
-  // Drain battery
   sensor.battery_level = parseFloat(
     Math.max(10, sensor.battery_level - sensor.battery_drain).toFixed(1)
   );
@@ -177,12 +166,11 @@ function publishTelemetry() {
     const topic = `iot/devices/${sensor.device_id}/telemetry`;
     let dataPayload = {};
     
-    // Generate appropriate data based on sensor type
-    if (sensor.device_type === 'temperature_sensor') {
+    if (sensor.device_type === 'temperature') {
       dataPayload.temperature = generateSensorData(sensor);
-    } else if (sensor.device_type === 'humidity_sensor') {
+    } else if (sensor.device_type === 'humidity') {
       dataPayload.humidity = generateSensorData(sensor);
-    } else if (sensor.device_type === 'motion_detector') {
+    } else if (sensor.device_type === 'motion') {
       dataPayload.motion_detected = generateMotionData(sensor);
     }
     
@@ -201,11 +189,9 @@ function publishTelemetry() {
     });
   });
 
-  // Publish actuator status
   devices.actuators.forEach(actuator => {
     const topic = `iot/devices/${actuator.device_id}/status`;
     
-    // Drain battery for battery-powered actuators
     if (actuator.battery_drain > 0) {
       actuator.battery_level = parseFloat(
         Math.max(10, actuator.battery_level - actuator.battery_drain).toFixed(1)
@@ -236,7 +222,6 @@ function setupCommandHandler() {
     try {
       if (topic.includes('/commands')) {
         const data = JSON.parse(message.toString());
-        // Extract device_id from topic: iot/devices/light_3/commands -> light_3
         const device_id = topic.split('/')[2];
         handleCommand(device_id, data);
       }
@@ -255,7 +240,6 @@ function handleCommand(device_id, command) {
   if (device) {
     console.log(`🎮 Processing command for ${device_id}: ${cmd}`);
     
-    // Update state based on command
     if (cmd === 'power_off') {
       device.status = 'offline';
       device.power = 'off';
@@ -271,16 +255,13 @@ function handleCommand(device_id, command) {
     }
     if (cmd === 'lock') {
       device.locked = true;
-      // Lock uses more battery
       device.battery_level = parseFloat(Math.max(0, device.battery_level - 0.5).toFixed(1));
     }
     if (cmd === 'unlock') {
       device.locked = false;
-      // Unlock uses more battery
       device.battery_level = parseFloat(Math.max(0, device.battery_level - 0.5).toFixed(1));
     }
 
-    // Publish updated status
     const statusPayload = {
       device_id: device.device_id,
       device_name: device.device_name,
@@ -307,8 +288,6 @@ client.on('connect', () => {
   console.log(`🔋 Batteries initialized with realistic variation`);
   
   setupCommandHandler();
-  
-  // Start publishing
   setInterval(publishTelemetry, PUBLISH_INTERVAL);
 });
 
