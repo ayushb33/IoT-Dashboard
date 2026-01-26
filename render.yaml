@@ -32,11 +32,10 @@ services:
         value: https://iot-frontend.onrender.com
     healthCheckPath: /api/health
 
-  # Frontend Service
+  # Frontend Service (Static Site)
   - type: web
     name: iot-frontend
     runtime: static
-    plan: free
     branch: main
     rootDir: frontend
     buildCommand: npm install && npm run build
