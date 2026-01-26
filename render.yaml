@@ -1,0 +1,48 @@
+databases:
+  - name: iot-postgres
+    databaseName: iot_dashboard_db
+    user: iot_user
+    plan: free
+
+services:
+  # Backend Service
+  - type: web
+    name: iot-backend
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: node server.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: DATABASE_URL
+        fromDatabase:
+          name: iot-postgres
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MQTT_BROKER_URL
+        value: mqtt://broker.hivemq.com:1883
+      - key: FRONTEND_URL
+        value: https://iot-frontend.onrender.com
+    healthCheckPath: /api/health
+
+  # Frontend Service
+  - type: web
+    name: iot-frontend
+    runtime: static
+    plan: free
+    region: singapore
+    branch: main
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: frontend/build
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

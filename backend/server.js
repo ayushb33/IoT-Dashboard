@@ -2,22 +2,19 @@ require('dotenv').config();
 const { app, server } = require('./src/app');
 const socketService = require('./src/services/socketService');
 const mqttService = require('./src/services/mqttService');
-const { sequelize, User, Device } = require('./src/models'); // ✅ Import models
-
+const { sequelize, User, Device } = require('./src/models');
 
 const PORT = process.env.PORT || 5000;
 
-
 console.log('🔄 Initializing services...');
-
 
 // 1. Initialize WebSocket
 socketService.initialize(server);
 
-
 // 2. Initialize MQTT
 mqttService.initialize();
 
+// ✅ REMOVED health check - it's now in app.js
 
 // ✅ Seed Function - Auto-create admin and devices if they don't exist
 async function seedDefaultData() {
@@ -28,11 +25,10 @@ async function seedDefaultData() {
     });
 
     if (!adminExists) {
-      // Create admin user (password will be hashed by model hook)
       await User.create({
         username: 'admin',
         email: 'admin@iotdashboard.com',
-        password: 'admin123456', // Will be auto-hashed
+        password: 'admin123456',
         role: 'admin'
       });
       
@@ -48,12 +44,30 @@ async function seedDefaultData() {
     
     if (deviceCount === 0) {
       const initialDevices = [
-        { device_id: 'temp_01', name: 'Living Room Temp', type: 'temperature', location: 'Floor 1', status: 'online' },
-        { device_id: 'temp_02', name: 'Bedroom Temp', type: 'temperature', location: 'Floor 2', status: 'online' },
-        { device_id: 'humidity_01', name: 'Living Room Humidity', type: 'humidity', location: 'Floor 1', status: 'online' },
-        { device_id: 'motion_01', name: 'Front Door Motion', type: 'motion_detector', location: 'Entrance', status: 'online' },
-        { device_id: 'light_01', name: 'Main Hall Light', type: 'actuator', location: 'Floor 1', status: 'online' },
-        { device_id: 'light_02', name: 'Bedroom Light', type: 'actuator', location: 'Floor 2', status: 'online' }
+        // Temperature sensors
+        { device_id: 'temp_01', name: 'Temperature Sensor 1', type: 'temperature', location: 'Living Room', status: 'online' },
+        { device_id: 'temp_02', name: 'Temperature Sensor 2', type: 'temperature', location: 'Bedroom', status: 'online' },
+        { device_id: 'temp_03', name: 'Temperature Sensor 3', type: 'temperature', location: 'Kitchen', status: 'online' },
+        { device_id: 'temp_04', name: 'Temperature Sensor 4', type: 'temperature', location: 'Garage', status: 'online' },
+        { device_id: 'temp_05', name: 'Temperature Sensor 5', type: 'temperature', location: 'Basement', status: 'online' },
+        
+        // Humidity sensors
+        { device_id: 'humidity_01', name: 'Humidity Sensor 1', type: 'humidity', location: 'Living Room', status: 'online' },
+        { device_id: 'humidity_02', name: 'Humidity Sensor 2', type: 'humidity', location: 'Bedroom', status: 'online' },
+        { device_id: 'humidity_03', name: 'Humidity Sensor 3', type: 'humidity', location: 'Bathroom', status: 'online' },
+        { device_id: 'humidity_04', name: 'Humidity Sensor 4', type: 'humidity', location: 'Kitchen', status: 'online' },
+        { device_id: 'humidity_05', name: 'Humidity Sensor 5', type: 'humidity', location: 'Basement', status: 'online' },
+        
+        // Motion detectors
+        { device_id: 'motion_01', name: 'Motion Detector 1', type: 'motion_detector', location: 'Front Door', status: 'online' },
+        { device_id: 'motion_02', name: 'Motion Detector 2', type: 'motion_detector', location: 'Backyard', status: 'online' },
+        { device_id: 'motion_03', name: 'Motion Detector 3', type: 'motion_detector', location: 'Hallway', status: 'online' },
+        { device_id: 'motion_04', name: 'Motion Detector 4', type: 'motion_detector', location: 'Garage', status: 'online' },
+        { device_id: 'motion_05', name: 'Motion Detector 5', type: 'motion_detector', location: 'Staircase', status: 'online' },
+        
+        // Actuators (lights)
+        { device_id: 'light_01', name: 'Smart Light 1', type: 'actuator', location: 'Main Hall', status: 'online' },
+        { device_id: 'light_02', name: 'Smart Light 2', type: 'actuator', location: 'Bedroom', status: 'online' }
       ];
 
       await Device.bulkCreate(initialDevices);
@@ -64,25 +78,20 @@ async function seedDefaultData() {
     
   } catch (error) {
     console.error('❌ Error seeding data:', error.message);
-    // Don't exit - let server continue running
   }
 }
-
 
 // 3. Sync Database and Start Server
 console.log('🔄 Syncing database...');
 sequelize.sync({ alter: false })
   .then(() => {
     console.log('✅ Database synced successfully');
-    
-    // ✅ Seed default data after sync
     return seedDefaultData();
   })
   .then(() => {
-    // Start server
     server.listen(PORT, '0.0.0.0', () => {
       console.log(`🚀 IoT Dashboard Backend running on port ${PORT}`);
-      console.log(`📍 Health check: http://localhost:${PORT}/health`);
+      console.log(`📍 Health check: http://localhost:${PORT}/api/health`);
     });
   })
   .catch(err => {
