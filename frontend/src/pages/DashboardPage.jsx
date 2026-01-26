@@ -45,20 +45,33 @@ export default function DashboardPage() {
   };
 
 const handleTelemetry = useCallback((payload) => {
+  console.log('🔥 Handling telemetry update:', payload);
+  
+  // Handle both array and object formats
+  const data = Array.isArray(payload) ? payload[0] : payload;
+  
+  if (!data || !data.device_id) {
+    console.warn('Invalid telemetry data:', data);
+    return;
+  }
+  
   setDevices((prev) =>
-    prev.map((d) =>
-      d.device_id === payload.device_id
-        ? { 
-            ...d, 
-            telemetry: payload.metrics || payload.data,
-            lastTelemetry: payload.metrics,
-            lastUpdate: payload.timestamp,
-            battery: payload.battery_level || d.battery,
-            battery_level: payload.battery_level || d.battery_level,
-            state: d.state || {} // PRESERVE EXISTING STATE
-          }
-        : d
-    )
+    prev.map((d) => {
+      if (d.device_id === data.device_id) {
+        console.log(`✅ Updating device ${data.device_id}:`, data);
+        return { 
+          ...d, 
+          telemetry: data.metrics || data.data || d.telemetry,
+          lastTelemetry: data.metrics || data.data,
+          lastUpdate: data.timestamp || new Date(),
+          battery: data.battery_level !== undefined ? data.battery_level : d.battery,
+          battery_level: data.battery_level !== undefined ? data.battery_level : d.battery_level,
+          status: 'online', // ✅ Mark as online when receiving data
+          last_seen: data.timestamp || new Date()
+        };
+      }
+      return d;
+    })
   );
 }, []);
 
